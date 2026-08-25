@@ -11,7 +11,14 @@ import {
   shapePlayer,
   teamName,
 } from "./espn";
-import { ACTIVITY_MSG_TYPES, POSITION_SLOT_IDS, slotName } from "./maps";
+import {
+  ACTIVITY_MSG_TYPES,
+  FLEX_SLOT_ELIGIBILITY,
+  NON_STARTING_SLOTS,
+  POSITION_SLOT_IDS,
+  SCORING_STATS,
+  slotName,
+} from "./maps";
 
 /* ------------------------------------------------------------------ *
  * League basics
@@ -440,4 +447,159 @@ export async function getRecentActivity(limit = 15) {
   }));
 
   return { count: items.length, activity: items };
+}
+
+/* ------------------------------------------------------------------ *
+ * League settings
+ * ------------------------------------------------------------------ */
+
+/**
+ * Replacement level: the rank of the best player at a position that nobody
+ * has to draft, i.e. one past the number of starters the league as a whole
+ * fields. It is what makes positional advice format-specific — a 1-QB league
+ * of 6 teams starts 6 quarterbacks, so QB7 is free, while 12 teams make it
+ * QB13. Everything above the line is scarce; everything below is a commodity.
+ */
+export function deriveReplacementLevels(lineupSlotCounts: Record<string, number>, size: number, rosterSize: number) {
+  const dedicated: Record<string, number> = {};
+  const flexPools: { positions: string[]; count: number }[] = [];
+
+  for (const [slotId, count] of Object.entries(lineupSlotCounts)) {
+    const id = Number(slotId);
+    if (!count || NON_STARTING_SLOTS.has(id)) continue;
+    const flex = FLEX_SLOT_ELIGIBILITY[id];
+    if (flex) {
+      flexPools.push({ positions: flex, count });
+      continue;
+    }
+    const name = slotName(id);
+    dedicated[name] = (dedicated[name] ?? 0) + count;
+  }
+
+  const startersLeagueWide: Record<string, number> = {};
+  for (const [pos, count] of Object.entries(dedicated)) {
+    startersLeagueWide[pos] = count * size;
+  }
+
+  // A flex slot is shared, so it cannot be attributed to one position. Split it
+  // evenly across the positions it accepts and say so, rather than inventing a
+  // precision the format does not have.
+  const flexNotes: string[] = [];
+  for (const pool of flexPools) {
+    const share = (pool.count * size) / pool.positions.length;
+    for (const pos of pool.positions) {
+      startersLeagueWide[pos] = (startersLeagueWide[pos] ?? 0) + share;
+    }
+    flexNotes.push(
+      `${pool.count} FLEX slot(s) eligible for ${pool.positions.join("/")} split evenly (${share} each)`,
+    );
+  }
+
+  const replacementRank: Record<string, number> = {};
+  for (const [pos, starters] of Object.entries(startersLeagueWide)) {
+    replacementRank[pos] = Math.floor(starters) + 1;
+  }
+
+  return {
+    starters_per_team: Object.entries(lineupSlotCounts).reduce(
+      (total, [slotId, count]) => total + (NON_STARTING_SLOTS.has(Number(slotId)) ? 0 : count),
+      0,
+    ),
+    starters_league_wide: startersLeagueWide,
+    replacement_rank: replacementRank,
+    total_drafted: rosterSize * size,
+    flex_assumption: flexNotes.length
+      ? flexNotes.join("; ") +
+        ". Treat RB/WR replacement ranks as approximate — the true split depends on how managers fill the flex."
+      : "No flex slots; replacement ranks are exact.",
+  };
+}
+
+export async function getLeagueSettings() {
+  const data = await espnFetch<any>({ views: ["mSettings"] });
+  const s = data.settings ?? {};
+  const size = s.size ?? (data.teams?.length || 0);
+  const roster = s.rosterSettings ?? {};
+  const slotCounts: Record<string, number> = roster.lineupSlotCounts ?? {};
+
+  const lineup: Record<string, number> = {};
+  let bench = 0;
+  let ir = 0;
+  for (const [slotId, count] of Object.entries(slotCounts)) {
+    if (!count) continue;
+    const id = Number(slotId);
+    const name = slotName(id);
+    if (id === 20) bench = count;
+    else if (id === 21) ir = count;
+    else lineup[name] = count;
+  }
+  const rosterSize = Object.values(slotCounts).reduce((a, c) => a + c, 0);
+
+  // Label only the scoring rules we are sure of; hand back the rest untouched.
+  const scoring: Record<string, number> = {};
+  const otherScoring: { stat_id: number; points: number }[] = [];
+  for (const item of s.scoringSettings?.scoringItems ?? []) {
+    if (!item.points) continue;
+    const name = SCORING_STATS[item.statId];
+    if (name) scoring[name] = item.points;
+    else otherScoring.push({ stat_id: item.statId, points: item.points });
+  }
+
+  const acquisition = s.acquisitionSettings ?? {};
+  const schedule = s.scheduleSettings ?? {};
+  const trade = s.tradeSettings ?? {};
+  const draft = s.draftSettings ?? {};
+  const iso = (ms: unknown) =>
+    typeof ms === "number" && ms > 0 ? new Date(ms).toISOString() : null;
+
+  const playoffTeams = schedule.playoffTeamCount ?? 0;
+
+  return {
+    league: {
+      name: s.name,
+      size,
+      season: config().season,
+      scoring_type: s.scoringSettings?.scoringType,
+      player_rank_type: s.scoringSettings?.playerRankType,
+    },
+    roster: {
+      lineup_slots: lineup,
+      bench,
+      ir,
+      roster_size: rosterSize,
+    },
+    scoring: {
+      ...scoring,
+      ppr: scoring.reception ?? 0,
+      unlabelled: otherScoring.length ? otherScoring : undefined,
+      note:
+        "Only high-confidence stat ids are labelled; the rest are returned as raw ids. " +
+        "Player projections from the other tools already reflect this league's full scoring settings.",
+    },
+    acquisitions: {
+      faab_budget: acquisition.acquisitionBudget ?? null,
+      uses_faab: (acquisition.acquisitionBudget ?? 0) > 0,
+      waiver_hours: acquisition.waiverHours ?? null,
+      waiver_process_days: acquisition.waiverProcessDays ?? [],
+      acquisition_limit:
+        acquisition.acquisitionLimit != null && acquisition.acquisitionLimit >= 0
+          ? acquisition.acquisitionLimit
+          : "unlimited",
+    },
+    schedule: {
+      regular_season_weeks: schedule.matchupPeriodCount ?? null,
+      playoff_teams: playoffTeams,
+      has_playoffs: playoffTeams > 0,
+      playoff_seeding_rule: playoffTeams > 0 ? (schedule.playoffSeedingRule ?? null) : null,
+    },
+    trades: {
+      deadline: iso(trade.deadlineDate),
+      has_deadline: iso(trade.deadlineDate) !== null,
+    },
+    draft: {
+      type: draft.type ?? null,
+      date: iso(draft.date),
+    },
+    derived: deriveReplacementLevels(slotCounts, size, rosterSize),
+  };
 }

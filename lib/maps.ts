@@ -118,3 +118,36 @@ export const positionName = (id: number | undefined) =>
 
 export const proTeam = (id: number | undefined) =>
   id === undefined ? "FA" : (PRO_TEAMS[id] ?? `TEAM_${id}`);
+
+/**
+ * Scoring stat ids we are confident about. ESPN has hundreds and reuses them
+ * across sports; anything not listed here is returned verbatim rather than
+ * guessed at, because a mislabelled scoring rule is worse than an unlabelled one.
+ */
+export const SCORING_STATS: Record<number, string> = {
+  4: "passing_td",
+  19: "two_point_pass",
+  20: "interception_thrown",
+  25: "rushing_td",
+  26: "two_point_rush",
+  43: "receiving_td",
+  44: "two_point_reception",
+  53: "reception",
+  72: "fumble_lost",
+  86: "extra_point_made",
+  95: "defensive_interception",
+  96: "fumble_recovered",
+  98: "safety",
+  99: "sack",
+};
+
+/** Lineup slots that hold more than one position. */
+export const FLEX_SLOT_ELIGIBILITY: Record<number, string[]> = {
+  3: ["RB", "WR"],
+  5: ["WR", "TE"],
+  7: ["QB", "RB", "WR", "TE"],
+  23: ["RB", "WR", "TE"],
+};
+
+/** Slots that are not part of a starting lineup. */
+export const NON_STARTING_SLOTS = new Set([20, 21, 24]);

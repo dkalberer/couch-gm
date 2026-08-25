@@ -17,6 +17,12 @@ Endpoint: `POST /api/mcp` (streamable HTTP), protected by a static bearer token.
 | `get_player` | `name` | Player search: weekly + season stats and projections, ownership %, injury status, who rosters them |
 | `get_draft` | — | Draft picks so far — round, overall pick, team, player. Works during a live draft |
 | `get_recent_activity` | `limit?` | Recent adds, waiver claims, drops and trades, newest first |
+| `get_league_settings` | — | Roster slots, scoring, FAAB/waivers, schedule, playoffs, draft — plus derived replacement-level ranks per position |
+
+`get_league_settings` also returns a `derived` block with `replacement_rank` — the rank of the best
+freely available player at each position, computed from *your* league's slot counts and size. It is
+what makes positional advice format-specific: a 6-team league starting one QB makes QB7 free, while
+a 12-team league makes it QB13. Nothing about any particular league is compiled in.
 
 All tools are read-only. League id and season come from environment variables, so no tool can
 wander into another league.
@@ -91,6 +97,12 @@ Then, with the dev server running, in a second terminal:
 
 ```bash
 npm run smoke
+```
+
+Unit tests for the replacement-level arithmetic (no server or cookies needed):
+
+```bash
+npm test
 ```
 
 The smoke test checks that an unauthenticated request gets a `401`, runs `initialize`, lists the

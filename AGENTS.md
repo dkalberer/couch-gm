@@ -28,7 +28,8 @@ Next.js App Router app deployed on Vercel; the only meaningful route is the MCP 
 
 - Every tool is read-only. Never add a tool that writes to ESPN (set lineup, add/drop, propose trade).
 - League identity comes from env vars only. Never accept a league id as a tool argument.
-- Nothing about a specific league, scoring format or team is compiled in. Anything league-shaped goes through `config()`, `scoring()` or `searchPoolSize()` in `lib/espn.ts`.
+- Nothing about a specific league, scoring format or team is compiled in. This repo is generic and
+  public; league-specific strategy, analysis and skill artifacts belong outside it. Anything league-shaped goes through `config()`, `scoring()` or `searchPoolSize()` in `lib/espn.ts`.
 - Every request to `/api/mcp` is rejected with `401` unless it carries `Authorization: Bearer $MCP_AUTH_TOKEN`. The auth check runs before the MCP handler.
 - ESPN credentials are cookies (`ESPN_S2`, `ESPN_SWID`) and are secrets. They never appear in source, in logs, in tool output, or in a commit.
 - Tool responses are shaped, never raw ESPN payloads. Integer ids are mapped to names and irrelevant fields are dropped before returning.
@@ -47,6 +48,7 @@ stay reachable so the client can read the error.
 
 ```
 npm run build
+npm test
 npx tsc --noEmit
 npm run dev
 npm run smoke
@@ -71,6 +73,7 @@ app/api/mcp/route.ts   MCP endpoint: bearer auth + tool registration
 lib/espn.ts            authenticated ESPN client, error mapping, shared shaping helpers
 lib/tools.ts           one exported function per MCP tool
 lib/maps.ts            ESPN integer id -> name maps
+scripts/test-derive.mjs unit tests for replacement-level arithmetic
 scripts/smoke-test.mjs standalone MCP client used for verification
 ```
 

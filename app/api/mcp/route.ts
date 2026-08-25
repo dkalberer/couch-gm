@@ -5,6 +5,7 @@ import { EspnError, scoring } from "@/lib/espn";
 import {
   getDraft,
   getFreeAgents,
+  getLeagueSettings,
   getMatchup,
   getMyRoster,
   getPlayer,
@@ -70,6 +71,20 @@ const handler = createMcpHandler(
         }),
       },
       tool(({ week }) => getMatchup(week)),
+    );
+
+    server.registerTool(
+      "get_league_settings",
+      {
+        title: "Get league settings",
+        description:
+          "League format: roster and lineup slots, scoring rules, waiver/FAAB setup, schedule, " +
+          "playoff structure, trade deadline and draft type. Also returns derived replacement-level " +
+          "ranks per position — the rank of the best freely available player, which is what makes " +
+          "positional value format-specific. Call this before any advice that depends on league shape.",
+        inputSchema: z.object({}),
+      },
+      tool(() => getLeagueSettings()),
     );
 
     server.registerTool(
