@@ -42,10 +42,15 @@ async function rpc(method, params, { token = TOKEN } = {}) {
   });
   const text = await res.text();
   if (!res.ok) return { status: res.status, body: text };
-  // The response may be JSON or an SSE frame; handle both.
-  const json = text.startsWith("data:")
-    ? JSON.parse(text.split("\n").find((l) => l.startsWith("data:")).slice(5).trim())
-    : JSON.parse(text);
+  // The response may be plain JSON or an SSE frame (event:/data: lines); handle both.
+  const dataLine = text.split("\n").find((l) => l.startsWith("data:"));
+  const payload = dataLine ? dataLine.slice(5).trim() : text.trim();
+  let json;
+  try {
+    json = JSON.parse(payload);
+  } catch {
+    return { status: res.status, body: text };
+  }
   return { status: res.status, json };
 }
 

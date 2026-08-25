@@ -310,24 +310,44 @@ export async function getDraft() {
   const meta = await leagueMeta();
   const data = await espnFetch<any>({ views: ["mDraftDetail", "mTeam"] });
   const detail = data.draftDetail ?? {};
-  const picks: any[] = detail.picks ?? [];
+  const allPicks: any[] = detail.picks ?? [];
 
-  if (!picks.length) {
+  // ESPN pre-populates the whole pick order; unmade picks carry playerId -1.
+  const made = allPicks.filter((p) => p.playerId > 0).sort((a, b) => a.overall - b.overall);
+  const pending = allPicks
+    .filter((p) => !(p.playerId > 0))
+    .sort((a, b) => a.overallPickNumber - b.overallPickNumber);
+
+  const teamLabel = (id: number) => meta.teams.get(id)?.name ?? `Team ${id}`;
+  const slot = (p: any) => ({
+    overall: p.overallPickNumber,
+    round: p.roundId,
+    pick_in_round: p.roundPickNumber,
+    team_id: p.teamId,
+    team: teamLabel(p.teamId),
+  });
+
+  const status = {
+    drafted: detail.drafted ?? false,
+    in_progress: detail.inProgress ?? false,
+    type: detail.draftType ?? "SNAKE",
+  };
+
+  if (!made.length) {
     return {
-      drafted: false,
-      in_progress: detail.inProgress ?? false,
-      complete: detail.drafted ?? false,
+      ...status,
+      total_picks: 0,
       picks: [],
-      message: "No draft picks yet — the draft has not started.",
+      rounds: pending.length && meta.teams.size ? Math.round(pending.length / meta.teams.size) : undefined,
+      on_the_clock: pending[0] ? slot(pending[0]) : undefined,
+      upcoming: pending.slice(0, 12).map(slot),
+      message: "No picks made yet — the draft has not started. `upcoming` shows the pick order.",
     };
   }
 
-  const ids = picks.map((p) => p.playerId);
-  const playerMap = await playersByIds(ids, meta.currentWeek);
-  const teams = meta.teams;
+  const playerMap = await playersByIds(made.map((p) => p.playerId), meta.currentWeek);
 
-  const shaped = picks
-    .filter((p) => p.playerId)
+  const shaped = made
     .map((p) => {
       const player = playerMap.get(p.playerId);
       return {
@@ -335,7 +355,7 @@ export async function getDraft() {
         round: p.roundId,
         pick_in_round: p.roundPickNumber,
         team_id: p.teamId,
-        team: teams.get(p.teamId)?.name ?? `Team ${p.teamId}`,
+        team: teamLabel(p.teamId),
         player: player?.name ?? `Player ${p.playerId}`,
         position: player?.position ?? "?",
         nfl_team: player?.team ?? "?",
@@ -346,11 +366,11 @@ export async function getDraft() {
     .sort((a, b) => a.overall - b.overall);
 
   return {
-    drafted: detail.drafted ?? false,
-    in_progress: detail.inProgress ?? false,
-    type: detail.draftType ?? "SNAKE",
+    ...status,
     total_picks: shaped.length,
+    picks_remaining: pending.length,
     last_pick: shaped[shaped.length - 1],
+    on_the_clock: pending[0] ? slot(pending[0]) : undefined,
     picks: shaped,
   };
 }
