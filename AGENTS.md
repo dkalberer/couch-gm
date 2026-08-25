@@ -62,7 +62,10 @@ override with `MCP_URL` to test a deployment.
 - Add a tool by registering it in `app/api/mcp/route.ts` with `server.registerTool` and implementing the data shaping in `lib/tools.ts`. Wrap every handler in the local `tool()` helper so `EspnError` becomes readable text instead of a stack trace.
 - Throw `EspnError` for anything the user can act on (bad league id, unknown position, expired cookies). Let everything else surface as an unexpected error.
 - All ESPN traffic goes through `espnFetch` in `lib/espn.ts`. Do not call `fetch` against ESPN anywhere else — the cookie header, redirect handling and error mapping live there.
-- New id-to-name mappings belong in `lib/maps.ts`, not inline.
+- New id-to-name mappings belong in `lib/maps.ts`, not inline. Label only stat ids you are certain
+  of; return the rest as raw ids. A wrong label is worse than a missing one.
+- Any tool that shapes players must `await ensureByeWeeks()` first — `shapePlayer` reads the cached
+  bye map synchronously and silently returns null bye weeks if it was not loaded.
 - Env vars are stored once in Vercel, attached to Production, Preview and Development together. Do not create per-stage values.
 - Do not run `vercel env pull`: it overwrites `.env.local`, which is the only place the cookies live locally.
 

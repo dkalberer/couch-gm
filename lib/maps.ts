@@ -151,3 +151,22 @@ export const FLEX_SLOT_ELIGIBILITY: Record<number, string[]> = {
 
 /** Slots that are not part of a starting lineup. */
 export const NON_STARTING_SLOTS = new Set([20, 21, 24]);
+
+/**
+ * Raw per-game stat ids we are confident about. As with scoring ids, anything
+ * not listed is dropped rather than guessed at — a wrong label on a box score
+ * is worse than a missing one.
+ */
+export const STAT_IDS: Record<number, string> = {
+  3: "passing_yards",
+  4: "passing_td",
+  20: "interceptions",
+  23: "carries",
+  24: "rushing_yards",
+  25: "rushing_td",
+  42: "receiving_yards",
+  43: "receiving_td",
+  53: "receptions",
+  58: "targets",
+  72: "fumbles_lost",
+};

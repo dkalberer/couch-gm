@@ -12,9 +12,9 @@ Endpoint: `POST /api/mcp` (streamable HTTP), protected by a static bearer token.
 |---|---|---|
 | `get_my_roster` | `team_id?`, `week?` | Roster split into starters / bench / IR — position, lineup slot, injury status, projected + actual points |
 | `get_matchup` | `week?` | Every matchup of the week with both starting lineups, live scores and projections (yours first) |
-| `get_standings` | — | Records, points for/against, differential, streak, playoff seed |
+| `get_standings` | — | Records, points for/against, differential, streak, playoff seed, and remaining FAAB per team |
 | `get_free_agents` | `position?`, `limit?` | Best available FA/waiver players ranked by weekly PPR projection |
-| `get_player` | `name` | Player search: weekly + season stats and projections, ownership %, injury status, who rosters them |
+| `get_player` | `name` | Player search: weekly + season stats and projections, a 5-game log with carries/targets/receptions, ownership %, injury status, who rosters them |
 | `get_draft` | — | Draft picks so far — round, overall pick, team, player. Works during a live draft |
 | `get_recent_activity` | `limit?` | Recent adds, waiver claims, drops and trades, newest first |
 | `get_league_settings` | — | Roster slots, scoring, FAAB/waivers, schedule, playoffs, draft — plus derived replacement-level ranks per position |
@@ -23,6 +23,9 @@ Endpoint: `POST /api/mcp` (streamable HTTP), protected by a static bearer token.
 freely available player at each position, computed from *your* league's slot counts and size. It is
 what makes positional advice format-specific: a 6-team league starting one QB makes QB7 free, while
 a 12-team league makes it QB13. Nothing about any particular league is compiled in.
+
+Every player returned by any tool carries `bye_week` and `on_bye`, so a lineup recommendation can
+never land on a player who is not playing that week.
 
 All tools are read-only. League id and season come from environment variables, so no tool can
 wander into another league.

@@ -31,4 +31,32 @@ eq("superflex has no K", sf.replacement_rank.K, undefined);
 // No flex at all
 const nf = deriveReplacementLevels({0:1,2:2,4:2,6:1,20:5}, 8, 11);
 eq("no-flex exactness note", nf.flex_assumption, "No flex slots; replacement ranks are exact.");
-console.log(process.exitCode ? "\nFAILED" : "\nall derive cases pass");
+
+// --- game log ---------------------------------------------------------
+// Exercised with a synthetic payload because it cannot be verified against a
+// live league until games have actually been played.
+import { gameLog } from "../lib/tools.ts";
+
+const block = (week, source, total, stats) => ({
+  seasonId: 2026, scoringPeriodId: week, statSplitTypeId: 1,
+  statSourceId: source, appliedTotal: total, stats,
+});
+const player = { stats: [
+  block(1, 0, 18.4, { 23: 17, 24: 84, 25: 1, 53: 4, 58: 5, 42: 31 }),
+  block(2, 0, 9.1,  { 23: 11, 24: 41, 53: 3, 58: 3, 42: 20 }),
+  block(3, 1, 15.0, { 23: 14 }),            // projection, must be excluded
+  block(3, 0, 22.7, { 23: 19, 24: 110, 25: 2, 53: 2, 58: 2, 42: 12 }),
+  block(4, 0, 4.0,  { 23: 6, 24: 20, 999: 3 }), // unknown stat id, must drop
+  { seasonId: 2025, scoringPeriodId: 9, statSplitTypeId: 1, statSourceId: 0, appliedTotal: 30, stats: { 23: 20 } },
+]};
+
+const log = gameLog(player, 2026, 4, 5);
+eq("game log excludes projections and other seasons", log.length, 4);
+eq("game log is newest first", log.map(g => g.week), [4, 3, 2, 1]);
+// keys arrive in stat-id order: 23, 24, 25, 42, 53, 58
+eq("game log labels known stats", log[3], { week: 1, points: 18.4, carries: 17, rushing_yards: 84, rushing_td: 1, receiving_yards: 31, receptions: 4, targets: 5 });
+eq("game log drops unknown stat ids", Object.keys(log[0]).includes("999"), false);
+eq("game log respects upToWeek", gameLog(player, 2026, 2, 5).map(g => g.week), [2, 1]);
+eq("game log respects the week limit", gameLog(player, 2026, 4, 2).map(g => g.week), [4, 3]);
+eq("empty stats yield an empty log", gameLog({ stats: [] }, 2026, 4, 5), []);
+console.log(process.exitCode ? "\nFAILED" : "all game-log cases pass");

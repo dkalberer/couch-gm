@@ -187,9 +187,38 @@ export function seasonPoints(player: any, season: number): Stats {
 
 export const round = (n: number) => Math.round(n * 10) / 10;
 
+/* ------------------------------------------------------------------ *
+ * Bye weeks
+ * ------------------------------------------------------------------ */
+
+// proTeamId -> bye week, for the configured season. Static for a whole season,
+// so it is fetched once per process and reused.
+let byeCache: { season: number; byes: Map<number, number> } | null = null;
+
+export async function ensureByeWeeks(): Promise<Map<number, number>> {
+  const { season } = config();
+  if (byeCache?.season === season) return byeCache.byes;
+  const data = await espnFetch<any>({
+    url: `${BASE}/seasons/${season}`,
+    views: ["proTeamSchedules_wl"],
+  });
+  const teams: any[] = data?.settings?.proTeams ?? data?.proTeams ?? [];
+  const byes = new Map<number, number>();
+  for (const t of teams) if (t.byeWeek) byes.set(t.id, t.byeWeek);
+  byeCache = { season, byes };
+  return byes;
+}
+
+/** Bye week for a pro team, or null when unknown. Requires ensureByeWeeks(). */
+function byeWeekFor(proTeamId: number | undefined): number | null {
+  if (proTeamId === undefined || !byeCache) return null;
+  return byeCache.byes.get(proTeamId) ?? null;
+}
+
 /** Compact player shape used by every tool that returns players. */
 export function shapePlayer(player: any, week: number, lineupSlotId?: number) {
   const wk = weeklyPoints(player, week);
+  const bye = byeWeekFor(player.proTeamId);
   return {
     id: player.id,
     name: player.fullName,
@@ -197,6 +226,8 @@ export function shapePlayer(player: any, week: number, lineupSlotId?: number) {
     team: proTeam(player.proTeamId),
     ...(lineupSlotId !== undefined ? { slot: slotName(lineupSlotId) } : {}),
     injury_status: player.injuryStatus ?? (player.injured ? "INJURED" : "ACTIVE"),
+    bye_week: bye,
+    on_bye: bye !== null ? bye === week : null,
     projected_points: wk.projected,
     actual_points: wk.actual,
   };

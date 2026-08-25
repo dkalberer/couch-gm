@@ -1,6 +1,7 @@
 import {
   EspnError,
   config,
+  ensureByeWeeks,
   scoring,
   searchPoolSize,
   espnFetch,
@@ -13,6 +14,7 @@ import {
 } from "./espn";
 import {
   ACTIVITY_MSG_TYPES,
+  STAT_IDS,
   FLEX_SLOT_ELIGIBILITY,
   NON_STARTING_SLOTS,
   POSITION_SLOT_IDS,
@@ -60,12 +62,41 @@ function findMyTeam(teamsRaw: any[]): any | undefined {
   });
 }
 
+/**
+ * Week-by-week actuals from a player card. Usage is what carries predictive
+ * weight, so carries/targets/receptions matter more here than the point total.
+ */
+export function gameLog(player: any, season: number, upToWeek: number, weeks: number) {
+  const blocks: any[] = (player?.stats ?? []).filter(
+    (st: any) =>
+      st.seasonId === season &&
+      st.statSplitTypeId === 1 &&
+      st.statSourceId === 0 &&
+      st.scoringPeriodId <= upToWeek,
+  );
+  return blocks
+    .sort((a, b) => b.scoringPeriodId - a.scoringPeriodId)
+    .slice(0, weeks)
+    .map((st) => {
+      const line: Record<string, number> = {};
+      for (const [statId, value] of Object.entries(st.stats ?? {})) {
+        const name = STAT_IDS[Number(statId)];
+        if (name && typeof value === "number" && value !== 0) line[name] = round(value);
+      }
+      return {
+        week: st.scoringPeriodId,
+        points: st.appliedTotal != null ? round(st.appliedTotal) : null,
+        ...line,
+      };
+    });
+}
+
 /* ------------------------------------------------------------------ *
  * Tools
  * ------------------------------------------------------------------ */
 
 export async function getMyRoster(teamId?: number, week?: number) {
-  const meta = await leagueMeta();
+  const [meta] = await Promise.all([leagueMeta(), ensureByeWeeks()]);
   const wk = week ?? meta.currentWeek;
   const data = await espnFetch<any>({
     views: ["mRoster", "mTeam"],
@@ -121,7 +152,7 @@ function recordOf(team: any) {
 }
 
 export async function getMatchup(week?: number) {
-  const meta = await leagueMeta();
+  const [meta] = await Promise.all([leagueMeta(), ensureByeWeeks()]);
   const wk = week ?? meta.currentWeek;
   const data = await espnFetch<any>({
     views: ["mMatchupScore", "mRoster", "mTeam"],
@@ -169,8 +200,10 @@ export async function getMatchup(week?: number) {
 }
 
 export async function getStandings() {
-  const data = await espnFetch<any>({ views: ["mTeam", "mStandings"] });
+  const data = await espnFetch<any>({ views: ["mTeam", "mStandings", "mSettings"] });
   const teams: any[] = data.teams ?? [];
+  const budget = data.settings?.acquisitionSettings?.acquisitionBudget ?? 0;
+  const usesFaab = budget > 0;
   const rows = teams
     .map((t) => {
       const o = t.record?.overall ?? {};
@@ -186,6 +219,12 @@ export async function getStandings() {
         point_diff: round((o.pointsFor ?? 0) - (o.pointsAgainst ?? 0)),
         streak: o.streakLength ? `${o.streakType === "WIN" ? "W" : "L"}${o.streakLength}` : null,
         playoff_seed: t.playoffSeed,
+        ...(usesFaab
+          ? {
+              faab_spent: t.transactionCounter?.acquisitionBudgetSpent ?? 0,
+              faab_remaining: budget - (t.transactionCounter?.acquisitionBudgetSpent ?? 0),
+            }
+          : {}),
       };
     })
     .sort(
@@ -196,11 +235,15 @@ export async function getStandings() {
     )
     .map((row, i) => ({ rank: i + 1, ...row }));
 
-  return { season: config().season, standings: rows };
+  return {
+    season: config().season,
+    ...(usesFaab ? { faab_budget: budget } : {}),
+    standings: rows,
+  };
 }
 
 export async function getFreeAgents(position?: string, limit = 15) {
-  const meta = await leagueMeta();
+  const [meta] = await Promise.all([leagueMeta(), ensureByeWeeks()]);
   const wk = meta.currentWeek;
   const pos = position?.toUpperCase().replace("DST", "D/ST");
   const slotIds = pos ? POSITION_SLOT_IDS[pos] : undefined;
@@ -257,7 +300,7 @@ export async function getFreeAgents(position?: string, limit = 15) {
 }
 
 export async function getPlayer(name: string) {
-  const meta = await leagueMeta();
+  const [meta] = await Promise.all([leagueMeta(), ensureByeWeeks()]);
   const wk = meta.currentWeek;
   const season = config().season;
 
@@ -306,6 +349,7 @@ export async function getPlayer(name: string) {
         p.ownership?.percentChange != null ? round(p.ownership.percentChange) : null,
       season_projected_points: s.projected,
       season_actual_points: s.actual,
+      game_log: gameLog(p, season, wk, 5),
       average_points: p.stats?.find(
         (x: any) => x.seasonId === season && x.statSplitTypeId === 0 && x.statSourceId === 0,
       )?.appliedAverage,
@@ -325,7 +369,7 @@ export async function getPlayer(name: string) {
 }
 
 export async function getDraft() {
-  const meta = await leagueMeta();
+  const [meta] = await Promise.all([leagueMeta(), ensureByeWeeks()]);
   const data = await espnFetch<any>({ views: ["mDraftDetail", "mTeam"] });
   const detail = data.draftDetail ?? {};
   const allPicks: any[] = detail.picks ?? [];
@@ -406,7 +450,7 @@ function actingTeamId(msg: any): number {
 }
 
 export async function getRecentActivity(limit = 15) {
-  const meta = await leagueMeta();
+  const [meta] = await Promise.all([leagueMeta(), ensureByeWeeks()]);
   const capped = Math.max(1, Math.min(limit, 50));
 
   const data = await espnFetch<any>({
