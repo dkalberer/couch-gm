@@ -109,7 +109,7 @@ vercel deploy --prod
 Verify the live endpoint (should return `401`):
 
 ```bash
-curl -i -X POST https://<project>.vercel.app/api/mcp \
+curl -i -X POST https://couch-gm.vercel.app/api/mcp \
   -H 'content-type: application/json' \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
 ```
@@ -117,7 +117,7 @@ curl -i -X POST https://<project>.vercel.app/api/mcp \
 And with the token (should list seven tools):
 
 ```bash
-curl -s -X POST https://<project>.vercel.app/api/mcp \
+curl -s -X POST https://couch-gm.vercel.app/api/mcp \
   -H "authorization: Bearer $MCP_AUTH_TOKEN" \
   -H 'content-type: application/json' \
   -H 'accept: application/json, text/event-stream' \
@@ -127,7 +127,7 @@ curl -s -X POST https://<project>.vercel.app/api/mcp \
 Or point the smoke test at production:
 
 ```bash
-MCP_URL=https://<project>.vercel.app/api/mcp npm run smoke
+MCP_URL=https://couch-gm.vercel.app/api/mcp npm run smoke
 ```
 
 To rotate a cookie later: `vercel env rm ESPN_S2 production`, `vercel env add ESPN_S2`, then
@@ -137,7 +137,7 @@ redeploy (`vercel deploy --prod`) so the new value is picked up.
 
 1. In [claude.ai](https://claude.ai) go to **Settings → Connectors**.
 2. **Add custom connector**.
-3. **Remote MCP server URL**: `https://<project>.vercel.app/api/mcp`
+3. **Remote MCP server URL**: `https://couch-gm.vercel.app/api/mcp`
 4. Open **Advanced settings** and paste your `MCP_AUTH_TOKEN` as the **OAuth Client Secret** /
    authentication token field, or configure the header `Authorization: Bearer <MCP_AUTH_TOKEN>`
    if your client exposes custom headers.
@@ -147,7 +147,7 @@ For Claude Code:
 
 ```bash
 claude mcp add --transport http espn-fantasy \
-  https://<project>.vercel.app/api/mcp \
+  https://couch-gm.vercel.app/api/mcp \
   --header "Authorization: Bearer $MCP_AUTH_TOKEN"
 ```
 

@@ -27,3 +27,4 @@ coverage/
 # next.js generated agent rules
 AGENTS.md
 CLAUDE.md
+.env*
