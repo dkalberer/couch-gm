@@ -1,6 +1,8 @@
 import {
   EspnError,
   config,
+  scoring,
+  searchPoolSize,
   espnFetch,
   leagueUrl,
   playersByIds,
@@ -210,7 +212,7 @@ export async function getFreeAgents(position?: string, limit = 15) {
         ...(slotIds ? { filterSlotIds: { value: slotIds } } : {}),
         limit: 250,
         sortPercOwned: { sortPriority: 1, sortAsc: false },
-        sortDraftRanks: { sortPriority: 100, sortAsc: true, value: "PPR" },
+        sortDraftRanks: { sortPriority: 100, sortAsc: true, value: scoring().rankType },
       },
     },
   });
@@ -241,7 +243,7 @@ export async function getFreeAgents(position?: string, limit = 15) {
   return {
     week: wk,
     position: pos ?? "ALL",
-    sorted_by: "weekly PPR projection",
+    sorted_by: `weekly ${scoring().label} projection`,
     count: players.length,
     players,
   };
@@ -259,7 +261,7 @@ export async function getPlayer(name: string) {
     params: { scoringPeriodId: wk },
     filter: {
       players: {
-        limit: 1200,
+        limit: searchPoolSize(),
         sortPercOwned: { sortPriority: 1, sortAsc: false },
       },
     },

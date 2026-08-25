@@ -27,11 +27,21 @@ Next.js App Router app deployed on Vercel; the only meaningful route is the MCP 
 ## Architectural invariants
 
 - Every tool is read-only. Never add a tool that writes to ESPN (set lineup, add/drop, propose trade).
-- League identity comes from `LEAGUE_ID` and `SEASON` env vars only. Never accept a league id as a tool argument.
+- League identity comes from env vars only. Never accept a league id as a tool argument.
+- Nothing about a specific league, scoring format or team is compiled in. Anything league-shaped goes through `config()`, `scoring()` or `searchPoolSize()` in `lib/espn.ts`.
 - Every request to `/api/mcp` is rejected with `401` unless it carries `Authorization: Bearer $MCP_AUTH_TOKEN`. The auth check runs before the MCP handler.
 - ESPN credentials are cookies (`ESPN_S2`, `ESPN_SWID`) and are secrets. They never appear in source, in logs, in tool output, or in a commit.
 - Tool responses are shaped, never raw ESPN payloads. Integer ids are mapped to names and irrelevant fields are dropped before returning.
 - ESPN signals an expired session with a `3xx` redirect, a `401`/`403`, or an HTML body — not a clean error. All three map to the same actionable message: `ESPN cookies expired — refresh espn_s2/SWID`.
+
+## Configuration
+
+Required: `LEAGUE_ID`, `ESPN_S2`, `ESPN_SWID`, `MCP_AUTH_TOKEN`.
+Optional: `SEASON` (defaults to the current NFL season via `currentSeason()`), `SCORING`
+(`PPR` | `HALF` | `STANDARD`, default `PPR`), `PLAYER_SEARCH_POOL` (default `1200`).
+
+An invalid optional value throws `EspnError` at call time, not at module load — the endpoint must
+stay reachable so the client can read the error.
 
 ## Build / test / lint commands
 

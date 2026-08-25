@@ -1,7 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { createMcpHandler } from "mcp-handler";
 import { z } from "zod";
-import { EspnError } from "@/lib/espn";
+import { EspnError, scoring } from "@/lib/espn";
 import {
   getDraft,
   getFreeAgents,
@@ -13,6 +13,16 @@ import {
 } from "@/lib/tools";
 
 export const maxDuration = 60;
+
+// Scoring only affects wording and free-agent tiebreaks; a bad value should not
+// take the whole endpoint down, so fall back rather than throw at module load.
+const SCORING = (() => {
+  try {
+    return scoring().label;
+  } catch {
+    return "PPR";
+  }
+})();
 
 /** Wraps a tool so ESPN failures come back as readable text, not stack traces. */
 function tool<A>(fn: (args: A) => Promise<unknown>) {
@@ -78,7 +88,7 @@ const handler = createMcpHandler(
       {
         title: "Get free agents",
         description:
-          "Best available free agents and waiver players, ranked by this week's PPR projection. " +
+          `Best available free agents and waiver players, ranked by this week's ${SCORING} projection. ` +
           "Optionally filter by position.",
         inputSchema: z.object({
           position: z
@@ -133,7 +143,7 @@ const handler = createMcpHandler(
   {
     serverInfo: { name: "espn-fantasy-football", version: "1.0.0" },
     instructions:
-      "Read-only access to a private ESPN Fantasy Football league (PPR scoring). " +
+      `Read-only access to a private ESPN Fantasy Football league (${SCORING} scoring). ` +
       "League and season are fixed by server configuration.",
   },
 );

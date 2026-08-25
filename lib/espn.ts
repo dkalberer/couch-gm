@@ -13,17 +13,48 @@ export class EspnError extends Error {
   }
 }
 
+/**
+ * The NFL season an unqualified "now" belongs to. A season is labelled by the
+ * year it kicks off in, so January–February (playoffs) still belongs to the
+ * previous year.
+ */
+export function currentSeason(now = new Date()) {
+  return now.getMonth() >= 2 ? now.getFullYear() : now.getFullYear() - 1;
+}
+
+/** PPR / HALF / STANDARD, defaulting to PPR. */
+export function scoring() {
+  const raw = (process.env.SCORING ?? "PPR").toUpperCase().replace(/[\s_-]/g, "");
+  const known: Record<string, { label: string; rankType: "PPR" | "STANDARD" }> = {
+    PPR: { label: "PPR", rankType: "PPR" },
+    HALF: { label: "half-PPR", rankType: "PPR" },
+    HALFPPR: { label: "half-PPR", rankType: "PPR" },
+    STANDARD: { label: "standard", rankType: "STANDARD" },
+    STD: { label: "standard", rankType: "STANDARD" },
+  };
+  const match = known[raw];
+  if (!match) {
+    throw new EspnError(
+      `Unknown SCORING value "${process.env.SCORING}". Use PPR, HALF or STANDARD.`,
+    );
+  }
+  return match;
+}
+
+/** How deep the player pool goes when searching by name. */
+export function searchPoolSize() {
+  const raw = Number(process.env.PLAYER_SEARCH_POOL ?? 1200);
+  return Number.isFinite(raw) && raw > 0 ? Math.min(raw, 5000) : 1200;
+}
+
 export function config() {
   const leagueId = process.env.LEAGUE_ID;
-  const season = process.env.SEASON;
+  const season = process.env.SEASON || String(currentSeason());
   const s2 = process.env.ESPN_S2;
   const swid = process.env.ESPN_SWID;
-  const missing = [
-    !leagueId && "LEAGUE_ID",
-    !season && "SEASON",
-    !s2 && "ESPN_S2",
-    !swid && "ESPN_SWID",
-  ].filter(Boolean);
+  const missing = [!leagueId && "LEAGUE_ID", !s2 && "ESPN_S2", !swid && "ESPN_SWID"].filter(
+    Boolean,
+  );
   if (missing.length) {
     throw new EspnError(`Missing environment variables: ${missing.join(", ")}`);
   }

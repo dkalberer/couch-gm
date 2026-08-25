@@ -60,7 +60,6 @@ npm run dev
 
 ```
 LEAGUE_ID=123456
-SEASON=2026
 ESPN_S2=AEB...                 # no quotes needed
 ESPN_SWID={1A2B3C4D-...}
 MCP_AUTH_TOKEN=<random 64 hex chars>
@@ -71,6 +70,22 @@ Generate a token with:
 ```bash
 openssl rand -hex 32
 ```
+
+### Configuration
+
+| Variable | Required | Default | Purpose |
+|---|---|---|---|
+| `LEAGUE_ID` | yes | — | ESPN league id |
+| `ESPN_S2` | yes | — | ESPN session cookie |
+| `ESPN_SWID` | yes | — | ESPN account cookie, braces included |
+| `MCP_AUTH_TOKEN` | yes | — | Bearer token every client must send |
+| `SEASON` | no | current NFL season | Pin to a past season to browse history |
+| `SCORING` | no | `PPR` | `PPR`, `HALF` or `STANDARD` |
+| `PLAYER_SEARCH_POOL` | no | `1200` | How deep `get_player` searches, by ownership |
+
+Nothing about a specific league is compiled in — point the same deployment at any ESPN league by
+changing `LEAGUE_ID`. `SCORING` only affects free-agent tiebreak ordering and wording; the
+`projected_points` values always come from your league's own scoring settings, whatever they are.
 
 Then, with the dev server running, in a second terminal:
 
@@ -95,14 +110,15 @@ same everywhere:
 
 ```bash
 vercel env add LEAGUE_ID production,preview,development
-vercel env add SEASON production,preview,development
 vercel env add ESPN_S2 production,preview,development
 vercel env add ESPN_SWID production,preview,development
 vercel env add MCP_AUTH_TOKEN production,preview,development
 ```
 
+Optionally also `SEASON`, `SCORING` and `PLAYER_SEARCH_POOL` — see the configuration table above.
+
 Each command prompts for the value (or pipe it in: `printf '%s' "$VAL" | vercel env add ...`).
-Check the result with `vercel env ls` — you should see five rows, each listing
+Check the result with `vercel env ls` — each row should list
 `Production, Preview, Development`.
 
 Then deploy:
