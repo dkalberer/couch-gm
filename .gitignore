@@ -23,8 +23,3 @@ next-env.d.ts
 *.log
 npm-debug.log*
 coverage/
-
-# next.js generated agent rules
-AGENTS.md
-CLAUDE.md
-.env*

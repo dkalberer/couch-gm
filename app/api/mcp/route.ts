@@ -22,7 +22,9 @@ function tool<A>(fn: (args: A) => Promise<unknown>) {
       return { content: [{ type: "text" as const, text: JSON.stringify(result, null, 2) }] };
     } catch (e) {
       const message =
-        e instanceof EspnError ? e.message : `Unexpected error: ${(e as Error).message}`;
+        e instanceof EspnError
+          ? e.message
+          : `Unexpected error: ${e instanceof Error ? e.message : String(e)}`;
       return { isError: true, content: [{ type: "text" as const, text: message }] };
     }
   };
@@ -149,8 +151,7 @@ function authorized(request: Request) {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-function unauthorized(request: Request) {
-  const resource = new URL("/api/mcp", request.url).toString();
+function unauthorized() {
   return new Response(
     JSON.stringify({
       jsonrpc: "2.0",
@@ -161,13 +162,13 @@ function unauthorized(request: Request) {
       status: 401,
       headers: {
         "content-type": "application/json",
-        "www-authenticate": `Bearer realm="espn-fantasy-football", resource_metadata="${resource}"`,
+        "www-authenticate": 'Bearer realm="espn-fantasy-football"',
       },
     },
   );
 }
 
 const guarded = async (request: Request) =>
-  authorized(request) ? handler(request) : unauthorized(request);
+  authorized(request) ? handler(request) : unauthorized();
 
 export { guarded as GET, guarded as POST, guarded as DELETE };

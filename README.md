@@ -89,16 +89,21 @@ vercel login
 vercel link            # create a new project, or link an existing one
 ```
 
-Add the environment variables (each command prompts for the value, then for which environments —
-select **Production**, **Preview** and **Development**):
+Add the environment variables. Each key is stored **once**, attached to all three environments —
+there is no reason to keep separate values per stage here, since the league and the cookies are the
+same everywhere:
 
 ```bash
-vercel env add LEAGUE_ID
-vercel env add SEASON
-vercel env add ESPN_S2
-vercel env add ESPN_SWID
-vercel env add MCP_AUTH_TOKEN
+vercel env add LEAGUE_ID production,preview,development
+vercel env add SEASON production,preview,development
+vercel env add ESPN_S2 production,preview,development
+vercel env add ESPN_SWID production,preview,development
+vercel env add MCP_AUTH_TOKEN production,preview,development
 ```
+
+Each command prompts for the value (or pipe it in: `printf '%s' "$VAL" | vercel env add ...`).
+Check the result with `vercel env ls` — you should see five rows, each listing
+`Production, Preview, Development`.
 
 Then deploy:
 
@@ -130,8 +135,13 @@ Or point the smoke test at production:
 MCP_URL=https://couch-gm.vercel.app/api/mcp npm run smoke
 ```
 
-To rotate a cookie later: `vercel env rm ESPN_S2 production`, `vercel env add ESPN_S2`, then
-redeploy (`vercel deploy --prod`) so the new value is picked up.
+To rotate a cookie later, overwrite the single record with `--force` and redeploy so the new value
+is picked up:
+
+```bash
+vercel env add ESPN_S2 production,preview,development --force
+vercel deploy --prod
+```
 
 ## 5. Add it to Claude as a custom connector
 

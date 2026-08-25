@@ -173,11 +173,8 @@ export function shapePlayer(player: any, week: number, lineupSlotId?: number) {
 
 /** Team name that survives ESPN's several naming schemes across seasons. */
 export function teamName(team: any) {
-  return (
-    team.name ??
-    [team.location, team.nickname].filter(Boolean).join(" ").trim() ??
-    `Team ${team.id}`
-  );
+  const composed = [team.location, team.nickname].filter(Boolean).join(" ").trim();
+  return team.name || composed || `Team ${team.id}`;
 }
 
 /** Look up player names/positions by id (used by the activity feed). */

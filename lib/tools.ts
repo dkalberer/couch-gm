@@ -297,13 +297,22 @@ export async function getPlayer(name: string) {
         p.ownership?.percentChange != null ? round(p.ownership.percentChange) : null,
       season_projected_points: s.projected,
       season_actual_points: s.actual,
-      average_points: p.stats?.find((x: any) => x.statSplitTypeId === 0 && x.statSourceId === 0)
-        ?.appliedAverage,
+      average_points: p.stats?.find(
+        (x: any) => x.seasonId === season && x.statSplitTypeId === 0 && x.statSourceId === 0,
+      )?.appliedAverage,
       eligible_slots: [...new Set((p.eligibleSlots ?? []).map((id: number) => slotName(id)))],
     };
   });
 
-  return { query: name, found: true, week: wk, count: matches.length, players };
+  return {
+    query: name,
+    found: true,
+    week: wk,
+    matches_total: matches.length,
+    shown: players.length,
+    truncated: matches.length > players.length,
+    players,
+  };
 }
 
 export async function getDraft() {
@@ -313,7 +322,9 @@ export async function getDraft() {
   const allPicks: any[] = detail.picks ?? [];
 
   // ESPN pre-populates the whole pick order; unmade picks carry playerId -1.
-  const made = allPicks.filter((p) => p.playerId > 0).sort((a, b) => a.overall - b.overall);
+  const made = allPicks
+    .filter((p) => p.playerId > 0)
+    .sort((a, b) => a.overallPickNumber - b.overallPickNumber);
   const pending = allPicks
     .filter((p) => !(p.playerId > 0))
     .sort((a, b) => a.overallPickNumber - b.overallPickNumber);
@@ -375,6 +386,16 @@ export async function getDraft() {
   };
 }
 
+/**
+ * Which team acted depends on the message type: trades carry it in `from`,
+ * drops in `for`, adds in `to`. A single fixed precedence gets adds wrong.
+ */
+function actingTeamId(msg: any): number {
+  if (msg.messageTypeId === 244 || msg.messageTypeId === 242) return msg.from ?? 0;
+  if (msg.messageTypeId === 239) return msg.for ?? 0;
+  return msg.to ?? 0;
+}
+
 export async function getRecentActivity(limit = 15) {
   const meta = await leagueMeta();
   const capped = Math.max(1, Math.min(limit, 50));
@@ -407,7 +428,7 @@ export async function getRecentActivity(limit = 15) {
       const player = playerMap.get(m.targetId);
       return {
         action: ACTIVITY_MSG_TYPES[m.messageTypeId] ?? `TYPE_${m.messageTypeId}`,
-        team: meta.teams.get(m.for ?? m.to ?? m.from)?.name ?? undefined,
+        team: meta.teams.get(actingTeamId(m))?.name,
         player: player?.name ?? `Player ${m.targetId}`,
         position: player?.position,
         nfl_team: player?.team,
